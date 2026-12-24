@@ -185,7 +185,7 @@ Performance numbers are **measured directly on the live system** via the Benchma
 1. **Compound Index Impact (`IXSCAN` vs `COLLSCAN`):** Adding the compound B-Tree index on `("sensor_id", 1), ("timestamp", 1)` reduces latest-reading point lookup latency from **94.4 ms down to 2.7 ms** (~35× speedup) by bypassing full collection scans.
 2. **MongoDB Native Time-Series (`C5`):** Bucketed columnar storage in `readings_ts` speeds up 30-day aggregations (`Q3`) from **9.62 ms down to 3.63 ms** (~2.6× faster than standard indexed collections).
 3. **Redis In-Memory Cache Impact:** Caching aggregated buckets in Redis drops `Q3` execution time from **9.62 ms down to 1.81 ms** (~48× over unindexed queries).
-3. **Cache-Miss Penalty:** Cache-miss latency reflects the cold-write overhead of serializing and populating Redis keys (`SETEX`) on the first read.
+4. **Cache-Miss Penalty:** Cache-miss latency reflects the cold-write overhead of serializing and populating Redis keys (`SETEX`) on the first read.
 
 ## 11. Limitations
 - Single node, no multi-node cluster

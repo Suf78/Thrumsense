@@ -268,7 +268,12 @@ class ReplayEngine:
                 except Exception:
                     pass
 
-        self.set_clock(next_clock)
+            # Advance sim:clock in Redis directly (rolling state already updated in-memory)
+            if r is not None:
+                try:
+                    r.set("sim:clock", next_clock.isoformat())
+                except Exception:
+                    pass
 
     def run_loop(self) -> None:
         """Main worker loop."""
