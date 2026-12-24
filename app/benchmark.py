@@ -4,8 +4,10 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List
 import numpy as np
 
+from app.config import TIMESERIES_ENABLED
 from app.db import (
     get_readings_col,
+    get_readings_ts_col,
     get_benchmarks_col,
     create_indexes,
     drop_indexes,
@@ -14,22 +16,25 @@ from app.db import (
 from app.cache import get_redis, cached
 from app.aggregate import get_aggregated_stats
 
-def run_query_q1(sensor_id: str, clock: datetime) -> Any:
+def run_query_q1(sensor_id: str, clock: datetime, col=None) -> Any:
     """Q1: Latest reading for a sensor <= clock."""
-    return get_readings_col().find_one(
+    target = col if col is not None else get_readings_col()
+    return target.find_one(
         {"sensor_id": sensor_id, "timestamp": {"$lte": clock}},
         sort=[("timestamp", -1)]
     )
 
-def run_query_q2(sensor_id: str, clock: datetime) -> List[Any]:
+def run_query_q2(sensor_id: str, clock: datetime, col=None) -> List[Any]:
     """Q2: Sensor readings in a 7-day window."""
+    target = col if col is not None else get_readings_col()
     t0 = clock - timedelta(days=7)
-    return list(get_readings_col().find(
+    return list(target.find(
         {"sensor_id": sensor_id, "timestamp": {"$gte": t0, "$lte": clock}}
     ))
 
-def run_query_q3(sensor_id: str, clock: datetime) -> List[Any]:
+def run_query_q3(sensor_id: str, clock: datetime, col=None) -> List[Any]:
     """Q3: Daily summary for 30 days via aggregation pipeline."""
+    target = col if col is not None else get_readings_col()
     t0 = clock - timedelta(days=30)
     pipeline = [
         {"$match": {"sensor_id": sensor_id, "timestamp": {"$gte": t0, "$lte": clock}, "value": {"$ne": None}}},
@@ -41,7 +46,7 @@ def run_query_q3(sensor_id: str, clock: datetime) -> List[Any]:
         }},
         {"$sort": {"_id": 1}}
     ]
-    return list(get_readings_col().aggregate(pipeline))
+    return list(target.aggregate(pipeline))
 
 def run_benchmark_suite(iterations: int = 50, sensor_id: str = "PT08.S1(CO)") -> List[Dict[str, Any]]:
     """
@@ -67,6 +72,8 @@ def run_benchmark_suite(iterations: int = 50, sensor_id: str = "PT08.S1(CO)") ->
     }
 
     conditions = ["C1_no_index", "C2_index_no_cache", "C3_index_cache_miss", "C4_index_cache_hit"]
+    if TIMESERIES_ENABLED and get_readings_ts_col().count_documents({}, limit=1) > 0:
+        conditions.append("C5_mongo_timeseries")
 
     r = get_redis()
 
@@ -77,7 +84,14 @@ def run_benchmark_suite(iterations: int = 50, sensor_id: str = "PT08.S1(CO)") ->
         else:
             create_indexes()
 
-        for q_name, q_func in queries.items():
+        target_col = get_readings_ts_col() if cond == "C5_mongo_timeseries" else get_readings_col()
+        cond_queries = {
+            "Q1_latest": lambda c=target_col: run_query_q1(sensor_id, clock, col=c),
+            "Q2_7day_window": lambda c=target_col: run_query_q2(sensor_id, clock, col=c),
+            "Q3_daily_summary": lambda c=target_col: run_query_q3(sensor_id, clock, col=c),
+        }
+
+        for q_name, q_func in cond_queries.items():
             # Warm-up (5 runs discarded)
             for _ in range(5):
                 q_func()
@@ -123,6 +137,13 @@ def run_benchmark_suite(iterations: int = 50, sensor_id: str = "PT08.S1(CO)") ->
 
     # Ensure indexes restored after benchmark
     create_indexes()
+
+    # Optional Apache Cassandra comparison if CASSANDRA_ENABLED=true and node is reachable
+    try:
+        from app.cassandra_bench import run_cassandra_benchmark
+        results.extend(run_cassandra_benchmark(iterations=iterations, sensor_id=sensor_id, run_id=run_id, ran_at=ran_at))
+    except Exception:
+        pass
 
     # Save results to MongoDB
     if results:

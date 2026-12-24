@@ -206,9 +206,15 @@ def evaluate_reading(
             alerts.append(fault_alert)
         return alerts
 
-    # Value is present -> check static & adaptive
+    # Value is present -> check static, adaptive, and ML Isolation Forest
     thresh_alert = check_static_threshold(sensor_id, value)
     adapt_alert = check_adaptive_spike(sensor_id, value, rolling_window, z_limit=z_limit)
+    ml_alert = None
+    try:
+        from app.ml_detect import check_ml_anomaly
+        ml_alert = check_ml_anomaly(sensor_id, value)
+    except Exception:
+        ml_alert = None
 
     has_thresh = thresh_alert is not None
     has_adapt = adapt_alert is not None
@@ -225,7 +231,7 @@ def evaluate_reading(
         dropout_limit=dropout_hours,
     )
 
-    for item in [thresh_alert, adapt_alert, fault_alert]:
+    for item in [thresh_alert, adapt_alert, fault_alert, ml_alert]:
         if item is not None:
             item.update({
                 "sensor_id": sensor_id,

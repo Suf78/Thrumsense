@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Any, Dict, List
-from dash import Input, Output, State, callback_context, html, clientside_callback
+from dash import Input, Output, State, ALL, callback_context, html, clientside_callback, no_update
 import dash_bootstrap_components as dbc
 
 from app.services import (
@@ -80,7 +80,9 @@ def register_callbacks(app) -> None:
         Output("kpi-fleet-score", "children"),
         Output("timeseries-chart", "figure"),
         Output("alert-feed-container", "children"),
-        Output("sensor-health-grid", "children"),
+        Output({"type": "health-score", "index": ALL}, "children"),
+        Output({"type": "health-band", "index": ALL}, "children"),
+        Output({"type": "health-tile", "index": ALL}, "style"),
         Input("interval-timer", "n_intervals"),
         Input("control-signal-store", "data"),
         Input("sensor-select", "value"),
@@ -166,29 +168,24 @@ def register_callbacks(app) -> None:
         # Health Grid Tiles
         health_info = get_health()
         sensors_dict = health_info.get("sensors", {})
-        grid_tiles = []
+        tile_scores = []
+        tile_bands = []
+        tile_styles = []
         for s_id in ALL_SENSORS:
             s_data = sensors_dict.get(s_id, {"score": 100.0, "band": "ok"})
             score_val = s_data["score"]
             band = s_data["band"]
             tile_border = "var(--ok)" if band == "ok" else ("var(--warn)" if band == "watch" else "var(--critical)")
 
-            grid_tiles.append(
-                html.Div(
-                    className="p-2 rounded text-center",
-                    style={
-                        "backgroundColor": "var(--surface)",
-                        "border": f"1px solid {tile_border}",
-                        "minWidth": "110px",
-                        "flex": "1 1 calc(14% - 10px)",
-                    },
-                    children=[
-                        html.Div(s_id, className="small fw-bold text-truncate", title=s_id),
-                        html.Div(f"{score_val:.0f}", className="mono-text fw-bold mt-1", style={"color": tile_border, "fontSize": "1.2rem"}),
-                        html.Div(band.upper(), className="small text-muted", style={"fontSize": "0.7rem"}),
-                    ]
-                )
-            )
+            tile_scores.append(html.Span(f"{score_val:.0f}", style={"color": tile_border}))
+            tile_bands.append(band.upper())
+            tile_styles.append({
+                "backgroundColor": "var(--surface-2)" if s_id == selected_sensor else "var(--surface)",
+                "border": f"2px solid {tile_border}" if s_id == selected_sensor else f"1px solid {tile_border}",
+                "minWidth": "110px",
+                "flex": "1 1 calc(14% - 10px)",
+                "cursor": "pointer",
+            })
 
         return (
             clock_str,
@@ -200,8 +197,28 @@ def register_callbacks(app) -> None:
             fleet_score_text,
             fig,
             alert_feed,
-            grid_tiles,
+            tile_scores,
+            tile_bands,
+            tile_styles,
         )
+
+    # Health tile click -> drill down to that sensor
+    @app.callback(
+        Output("sensor-select", "value"),
+        Input({"type": "health-tile", "index": ALL}, "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def select_sensor_from_tile(n_clicks_list):
+        ctx = callback_context
+        if not ctx.triggered or not ctx.triggered[0].get("value"):
+            return no_update
+        prop_id = ctx.triggered[0]["prop_id"].split(".")[0]
+        import json
+        try:
+            tile_id = json.loads(prop_id)
+            return tile_id.get("index", no_update)
+        except Exception:
+            return no_update
 
     # Benchmark Execution Callback
     @app.callback(

@@ -33,6 +33,44 @@ DASH_HOST: str = os.getenv("DASH_HOST", "127.0.0.1")
 DASH_PORT: int = int(os.getenv("DASH_PORT", "8050"))
 DASH_DEBUG: bool = os.getenv("DASH_DEBUG", "false").lower() == "true"
 
+# Email (SMTP) & Telegram alert settings
+EMAIL_ENABLED: bool = os.getenv("EMAIL_ENABLED", "false").lower() == "true"
+SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
+SMTP_USER: str = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+EMAIL_FROM: str = os.getenv("EMAIL_FROM", SMTP_USER)
+EMAIL_TO: str = os.getenv("EMAIL_TO", "")
+NOTIFY_MIN_SEVERITY: str = os.getenv("NOTIFY_MIN_SEVERITY", "warning").lower()
+NOTIFY_COOLDOWN_SECONDS: int = int(os.getenv("NOTIFY_COOLDOWN_SECONDS", "300"))
+
+TELEGRAM_ENABLED: bool = os.getenv("TELEGRAM_ENABLED", "false").lower() == "true"
+TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID: str = os.getenv("TELEGRAM_CHAT_ID", "")
+
+# ML detector & MongoDB native time-series settings
+ML_ENABLED: bool = os.getenv("ML_ENABLED", "true").lower() == "true"
+ML_CONTAMINATION: float = float(os.getenv("ML_CONTAMINATION", "0.02"))
+TIMESERIES_ENABLED: bool = os.getenv("TIMESERIES_ENABLED", "true").lower() == "true"
+
+# MQTT settings
+MQTT_ENABLED: bool = os.getenv("MQTT_ENABLED", "false").lower() == "true"
+MQTT_BROKER_HOST: str = os.getenv("MQTT_BROKER_HOST", "localhost")
+MQTT_BROKER_PORT: int = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+MQTT_TOPIC_PREFIX: str = os.getenv("MQTT_TOPIC_PREFIX", "thrumsense/sensors")
+
+# Cassandra settings
+CASSANDRA_ENABLED: bool = os.getenv("CASSANDRA_ENABLED", "false").lower() == "true"
+CASSANDRA_HOSTS: list[str] = [h.strip() for h in os.getenv("CASSANDRA_HOSTS", "127.0.0.1").split(",") if h.strip()]
+CASSANDRA_KEYSPACE: str = os.getenv("CASSANDRA_KEYSPACE", "thrumsense")
+
+# Authentication settings
+AUTH_ENABLED: bool = os.getenv("AUTH_ENABLED", "false").lower() == "true"
+AUTH_USERNAME: str = os.getenv("AUTH_USERNAME", "admin")
+AUTH_PASSWORD: str = os.getenv("AUTH_PASSWORD", "thrumsense")
+AUTH_SECRET_KEY: str = os.getenv("AUTH_SECRET_KEY", "thrumsense-dev-secret-key")
+
 # Load thresholds config
 THRESHOLDS_FILE = BASE_DIR / "config" / "thresholds.yaml"
 

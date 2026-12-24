@@ -154,6 +154,8 @@ def create_benchmark_figure(benchmark_results: List[Dict[str, Any]], theme: str 
         "C2_index_no_cache": t["warn"],
         "C3_index_cache_miss": t["info"],
         "C4_index_cache_hit": t["ok"],
+        "C5_mongo_timeseries": t["accent"],
+        "C6_cassandra": t["primary"],
     }
 
     for cond in conditions:

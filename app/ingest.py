@@ -6,8 +6,13 @@ from typing import Any, Dict, List
 import pandas as pd
 import numpy as np
 
-from app.config import DATA_PATH, THRESHOLDS
-from app.db import get_readings_col, create_indexes, get_db
+from app.config import DATA_PATH, THRESHOLDS, TIMESERIES_ENABLED
+from app.db import (
+    get_readings_col,
+    ensure_timeseries_collection,
+    create_indexes,
+    get_db,
+)
 from app.detect import set_derived_thresholds
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -96,10 +101,13 @@ def ingest_data(reset: bool = False, csv_path: Path = DATA_PATH) -> int:
 
     readings_col = get_readings_col()
     if reset:
-        logger.info("Reset flag specified. Dropping existing readings and alerts collections.")
+        logger.info("Reset flag specified. Dropping existing readings, readings_ts, and alerts collections.")
         db = get_db()
         db["readings"].drop()
+        db["readings_ts"].drop()
         db["alerts"].drop()
+
+    readings_ts_col = ensure_timeseries_collection() if TIMESERIES_ENABLED else None
 
     # Melt to long format
     id_vars = ["timestamp"]
@@ -125,11 +133,15 @@ def ingest_data(reset: bool = False, csv_path: Path = DATA_PATH) -> int:
         docs_to_insert.append(doc)
         if len(docs_to_insert) >= batch_size:
             readings_col.insert_many(docs_to_insert, ordered=False)
+            if readings_ts_col is not None:
+                readings_ts_col.insert_many(docs_to_insert, ordered=False)
             total_inserted += len(docs_to_insert)
             docs_to_insert = []
 
     if docs_to_insert:
         readings_col.insert_many(docs_to_insert, ordered=False)
+        if readings_ts_col is not None:
+            readings_ts_col.insert_many(docs_to_insert, ordered=False)
         total_inserted += len(docs_to_insert)
 
     logger.info("Bulk inserted %d readings documents into MongoDB", total_inserted)

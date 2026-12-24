@@ -21,6 +21,24 @@ def get_readings_col() -> Collection:
     """Return handle to 'readings' collection."""
     return get_db()["readings"]
 
+def get_readings_ts_col() -> Collection:
+    """Return handle to MongoDB native time-series 'readings_ts' collection."""
+    return get_db()["readings_ts"]
+
+def ensure_timeseries_collection() -> Collection:
+    """Create MongoDB native time-series collection 'readings_ts' if missing."""
+    db = get_db()
+    if "readings_ts" not in db.list_collection_names():
+        db.create_collection(
+            "readings_ts",
+            timeseries={
+                "timeField": "timestamp",
+                "metaField": "sensor_id",
+                "granularity": "hours",
+            },
+        )
+    return db["readings_ts"]
+
 def get_alerts_col() -> Collection:
     """Return handle to 'alerts' collection."""
     return get_db()["alerts"]

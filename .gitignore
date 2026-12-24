@@ -84,9 +84,8 @@ logs/
 *.bak
 *.orig
 
-# Ignore project documentation MD files (keep README.md only)
+# Ignore internal agent/planning MD files (keep README, TECHNICAL, DESIGN, PRD tracked)
 AGENTS.md
-DESIGN.md
-PRD.md
 SKILLS.md
-TECHNICAL.md
+Thrumsense_Comprehensive_Technical_Guide.docx
+create_docs.py

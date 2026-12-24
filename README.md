@@ -3,19 +3,25 @@
 > A NoSQL-backed monitoring prototype that stores sensor readings in MongoDB, detects anomalies **and broken sensors**, caches hot data in Redis, and shows everything on a dark/light Plotly Dash dashboard, with a built-in **replay engine** and **Benchmark Lab**.
 
 **Course:** Microproject (E1CSA 363) · **Institution:** Alliance School of Advanced Computing, Alliance University · **Batch:** 2024–2028 · **Review:** II
-**Mentor:** _to be added_
+**Mentor:** Dr. Subrata Pain
 
-## 👥 Team
-| Name | Suggested ownership |
-|---|---|
-| Akshaya R | Ingestion, data model, MongoDB indexes |
-| Bibi Sufiya Shariff | Detection engine, alerts, health score |
-| Pooja G | Dashboard UI/UX, theming, charts |
-| Likhitha Devan M | Redis caching, replay engine, benchmark lab, docs |
-
-(Ownership is a suggestion — adjust freely.)
+## Team
+- Akshaya R
+- Bibi Sufiya Shariff
+- Pooja G
+- Likhitha Devan M
 
 ---
+
+## Preview
+
+![Dashboard, dark theme](docs/screenshots/dashboard-dark.png)
+
+| Light Theme | Alert Explanation | Benchmark Lab |
+|---|---|---|
+| ![Dashboard, light theme](docs/screenshots/dashboard-light.png) | ![Alert explanation](docs/screenshots/alerts.png) | ![Benchmark Lab](docs/screenshots/benchmark.png) |
+
+![Thrumsense live replay demo](docs/screenshots/demo.gif)
 
 ## 1. Why this project
 IoT sensors emit constant streams. Manual monitoring is slow, failures go unnoticed, and many studies focus on detection accuracy while ignoring **schema design, indexing, caching and query speed**. Thrumsense puts storage, detection and visualisation in one small prototype and **measures** the database choices.
@@ -28,12 +34,14 @@ IoT sensors emit constant streams. Manual monitoring is slow, failures go unnoti
 5. **Raw vs reference awareness** — UCI raw sensor responses are never mistaken for true concentrations.
 
 ## 3. Features
-- Clean and bulk-load UCI Air Quality into MongoDB
+- Clean and bulk-load UCI Air Quality into MongoDB (`readings` + native time-series `readings_ts`)
 - Time-window and per-sensor queries; hourly/daily min/max/avg
-- Alerts with rule, value, expected range and severity
+- Hybrid anomaly detection: percentile bounds + adaptive robust z-score + hardware fault rules + optional Isolation Forest (`app/ml_detect.py`)
+- Alerts with rule, value, expected range, severity, and optional SMTP Email / Telegram notifications (`app/notify.py`)
 - Redis cache-aside with hit/miss KPI (and fallback if Redis is offline)
-- Dashboard: KPI strip, time-series with threshold band & anomaly markers, alert feed, health grid, comparisons, filters
-- Dark/light theme, subtle animations (respect reduced-motion)
+- Optional MQTT live ingestion (`app/mqtt_ingest.py` + Mosquitto profile) and Apache Cassandra comparison (`app/cassandra_bench.py` + Cassandra profile)
+- Optional session-based dashboard authentication (`app/auth.py`, enabled via `AUTH_ENABLED=true`)
+- Dashboard: KPI strip, time-series with threshold band & anomaly markers, alert feed, clickable health grid, Benchmark Lab, dark/light theme
 
 ## 4. Architecture
 
@@ -58,7 +66,7 @@ IoT sensors emit constant streams. Manual monitoring is slow, failures go unnoti
 Full details: [TECHNICAL.md](TECHNICAL.md). Requirements: [PRD.md](PRD.md). Look & feel: [DESIGN.md](DESIGN.md).
 
 ## 5. Tech stack
-Python 3.11+ · MongoDB 7 · Redis 7 · Plotly Dash + dash-bootstrap-components · pandas/numpy · PyMongo · redis-py · PyYAML · pytest · Docker Compose.
+Python 3.11+ · MongoDB 7 · Redis 7 / Upstash Redis · Plotly Dash + dash-bootstrap-components · pandas/numpy · PyMongo · redis-py · PyYAML · pytest · Docker Compose.
 
 ## 6. Dataset — UCI Air Quality
 - 9,358 hourly rows, 15 columns, March 2004 – February 2005
@@ -66,7 +74,7 @@ Python 3.11+ · MongoDB 7 · Redis 7 · Plotly Dash + dash-bootstrap-components 
 - Collected by a chemical multisensor device at road level in a polluted Italian city (De Vito et al., 2008; UCI ML Repository)
 - Missing values are `-200` → stored as `null`
 - Raw `PT08.*` columns are sensor responses, **not** concentrations
-- Download from the UCI repository and place it at `data/AirQualityUCI.csv` (file uses `;` separators and decimal commas — the loader handles this)
+- Download from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/360/air+quality) and place it at `data/AirQualityUCI.csv` (file uses `;` separators and decimal commas — the loader handles this)
 
 Other candidate datasets (not implemented): Intel Berkeley Lab, Beijing air quality.
 
@@ -90,20 +98,20 @@ Open dashboard ─► sees KPI strip: sensors OK / active alerts / data quality 
 ## 8. Quick start
 
 ### Prerequisites
-Python 3.11+, Docker (for MongoDB + Redis), 8 GB RAM.
+Python 3.11+, Docker (for local MongoDB + Redis, or use MongoDB Atlas + Upstash Redis), 8 GB RAM.
 
 ### Steps
 ```bash
-git clone <your-repo-url> thrumsense && cd thrumsense
+git clone https://github.com/Suf78/Thrumsense.git && cd Thrumsense
 
-# 1) services
+# 1) services (local Docker or cloud like Upstash Redis + MongoDB Atlas)
 docker compose up -d
 
 # 2) python env
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env               # Set REDIS_URL to local or Upstash: rediss://default:<password>@<endpoint>.upstash.io:6379
 
 # 3) data: put AirQualityUCI.csv in ./data/
 
@@ -151,32 +159,47 @@ Branch per feature (`feat/detect`, `feat/ui`), small PRs, one reviewer, merge to
 | All values look like numbers like 1,3 | CSV decimal comma not parsed — use `decimal=","` |
 | Charts show -200 | Ingestion step skipped or failed |
 
-## 10. Two-day build plan
-| When | Who | Goal |
-|---|---|---|
-| Day 1 AM | All | Repo, docker-compose, ingestion, indexes |
-| Day 1 PM | Detect + Cache owners | Detectors, alerts, aggregation, Redis cache |
-| Day 2 AM | UI + Replay owners | Layout, theme, replay controls, health grid |
-| Day 2 PM | All | Benchmark Lab, tests, screenshots, rehearsal |
+## 10. Empirical benchmark evaluation results
 
-**AI-assisted tip:** feed Claude one module at a time using TECHNICAL.md §5 as the spec (e.g. "implement `detect.py` per §5.2–5.5 with pytest tests"), then wire together.
+Performance numbers are **measured directly on the live system** via the in-app Benchmark Lab (`app/benchmark.py`), not hard-coded or assumed. Each test executed across $N=50$ measured runs following 5 discarded warm-up iterations:
 
-## 11. Evaluation plan
-Performance numbers are **not** pre-filled. They come from the Benchmark Lab: queries Q1–Q3 × conditions (no index, index, index without cache, index with cache), 50 runs after warm-up, reporting mean/median/p95 and dataset size. Detection is validated with injected spike/dropout/flatline tests.
+### Measured Query Latencies (50 iterations)
 
-## 12. Limitations
+| Query | Condition | Mean (ms) | Median (ms) | P95 (ms) | Speedup vs No-Index |
+|---|---|---|---|---|---|
+| **Q1: Latest Reading** | **C1: No Index (`COLLSCAN`)** | 75.44 ms | 70.83 ms | 119.29 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 2.83 ms | 2.77 ms | 3.67 ms | **~27× faster** |
+| | **C3: Index + Cache Miss** | 8.10 ms | 7.18 ms | 14.33 ms | ~9× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 2.06 ms | 2.07 ms | 2.69 ms | **~37× faster** |
+| **Q2: 7-Day Window Scan** | **C1: No Index (`COLLSCAN`)** | 82.46 ms | 80.07 ms | 114.47 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 6.87 ms | 6.66 ms | 8.93 ms | **~12× faster** |
+| | **C3: Index + Cache Miss** | 63.97 ms | 63.83 ms | 80.19 ms | ~1.3× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 2.44 ms | 2.13 ms | 4.47 ms | **~34× faster** |
+| **Q3: 30-Day Aggregation** | **C1: No Index (`COLLSCAN`)** | 89.29 ms | 91.59 ms | 118.05 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 9.40 ms | 7.28 ms | 14.73 ms | **~9.5× faster** |
+| | **C3: Index + Cache Miss** | 11.11 ms | 11.34 ms | 15.49 ms | ~8× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 1.97 ms | 1.91 ms | 2.63 ms | **~45× faster** |
+
+### Key Findings
+1. **Compound Index Impact (`IXSCAN` vs `COLLSCAN`):** Adding the compound B-Tree index on `("sensor_id", 1), ("timestamp", 1)` reduces latest-reading point lookup latency from **75.4 ms down to 2.8 ms** (~27× speedup) by bypassing full collection scans.
+2. **Redis In-Memory Cache Impact:** For analytical pipeline queries (Q3), caching aggregated buckets in Redis drops execution time from **9.4 ms down to 2.0 ms** (~4.8× over indexed queries, ~45× over unindexed queries).
+3. **Cache-Miss Penalty:** Cache-miss latency reflects the cold-write overhead of serializing and populating Redis keys (`SETEX`) on the first read.
+
+## 11. Limitations
 - Single node, no multi-node cluster
 - Historical hourly data replayed as "live"; no physical hardware
 - Rule-based detection, no trained ML
 - Thresholds, TTLs and health-score weights are tunable defaults chosen by the team
 - Benchmark differences on ~9k rows may be small; a clearly labelled scaled copy can be used
 
-## 13. Future work
-MQTT live ingestion · Cassandra comparison · ML detectors · Telegram/email alerts · MongoDB native time-series collections · authentication.
+## 12. Optional extensions (implemented, opt-in via `.env`)
+- **MongoDB native time-series collection (`readings_ts`):** Enabled via `TIMESERIES_ENABLED=true` and benchmarked as `C5_mongo_timeseries`.
+- **ML anomaly detector (`app/ml_detect.py`):** `scikit-learn` Isolation Forest running alongside rule-based detectors (`ML_ENABLED=true`).
+- **Email & Telegram alerts (`app/notify.py`):** Free SMTP (e.g., Gmail App Password / Mailtrap) and Telegram Bot API alerts with severity filtering and cooldowns.
+- **MQTT live ingestion (`app/mqtt_ingest.py`):** `docker compose --profile mqtt up -d` starts Eclipse Mosquitto; run `--subscribe` and `--publish` for live MQTT streaming.
+- **Apache Cassandra comparison (`app/cassandra_bench.py`):** `docker compose --profile cassandra up -d` + `CASSANDRA_ENABLED=true` benchmarks Cassandra against MongoDB in Benchmark Lab.
+- **Authentication (`app/auth.py`):** Set `AUTH_ENABLED=true` in `.env` to gate the dashboard behind `/login`.
 
-## 14. References
+## 13. References
 - De Vito, S. et al. (2008). *On field calibration of an electronic nose for benzene estimation in an urban pollution monitoring scenario.* Sensors and Actuators B. UCI ML Repository — Air Quality dataset. (Verify the full citation and URL before final submission.)
 - *IoT Sensor Monitoring Review II* presentation (project material).
-
-## 15. License
-For academic use. Add a license (e.g. MIT) if publishing the repo.

@@ -207,6 +207,11 @@ class ReplayEngine:
 
             if new_alerts:
                 alerts_col.insert_many(new_alerts, ordered=False)
+                try:
+                    from app.notify import dispatch_alerts
+                    dispatch_alerts(new_alerts)
+                except Exception as e:
+                    logger.debug("Notification dispatch skipped/failed: %s", e)
                 if r is not None:
                     try:
                         for al in new_alerts:

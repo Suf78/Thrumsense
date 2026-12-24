@@ -7,6 +7,7 @@ from app.config import DASH_HOST, DASH_PORT, DASH_DEBUG, REPLAY_IN_PROCESS, BASE
 from app.ui.layout import create_main_layout
 from app.ui.callbacks import register_callbacks
 from app.replay import replay_engine
+from app.auth import init_auth
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -21,6 +22,9 @@ app = dash.Dash(
     external_stylesheets=[dbc.themes.DARKLY],
     suppress_callback_exceptions=True,
 )
+
+# Optional session authentication (AUTH_ENABLED=true in .env)
+init_auth(app.server)
 
 # Attach layout and callbacks
 app.layout = create_main_layout()

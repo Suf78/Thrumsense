@@ -197,7 +197,30 @@ def create_main_layout() -> dbc.Container:
                             className="bento-card",
                             children=[
                                 html.H5("Fleet Sensor Health Grid (0 - 100)", className="mb-3"),
-                                html.Div(id="sensor-health-grid", className="d-flex flex-wrap gap-2"),
+                                html.Div(
+                                    id="sensor-health-grid",
+                                    className="d-flex flex-wrap gap-2",
+                                    children=[
+                                        html.Div(
+                                            id={"type": "health-tile", "index": s_id},
+                                            n_clicks=0,
+                                            className="p-2 rounded text-center",
+                                            style={
+                                                "backgroundColor": "var(--surface)",
+                                                "border": "1px solid var(--border)",
+                                                "minWidth": "110px",
+                                                "flex": "1 1 calc(14% - 10px)",
+                                                "cursor": "pointer",
+                                            },
+                                            children=[
+                                                html.Div(s_id, className="small fw-bold text-truncate", title=s_id),
+                                                html.Div("--", id={"type": "health-score", "index": s_id}, className="mono-text fw-bold mt-1", style={"fontSize": "1.2rem"}),
+                                                html.Div("--", id={"type": "health-band", "index": s_id}, className="small text-muted", style={"fontSize": "0.7rem"}),
+                                            ],
+                                        )
+                                        for s_id in ALL_SENSORS
+                                    ],
+                                ),
                             ]
                         ),
                         width=12,
