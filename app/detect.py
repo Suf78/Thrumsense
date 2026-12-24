@@ -74,7 +74,7 @@ def check_adaptive_spike(
     Flag if |z| > z_limit.
     """
     valid_window = [v for v in window if v is not None and not math.isnan(v)]
-    if len(valid_window) < 5:
+    if len(valid_window) < 24:
         return None
 
     sorted_w = sorted(valid_window)

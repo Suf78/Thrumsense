@@ -190,7 +190,7 @@ Performance numbers are **measured directly on the live system** via the Benchma
 ## 11. Limitations
 - Single node, no multi-node cluster
 - Historical hourly data replayed as "live"; no physical hardware
-- Detection is mainly rule-based, with an optional Isolation Forest.
+- Detection is mainly rule-based, with an optional Isolation Forest; adaptive detectors wait for a full 24-hour rolling window before firing to avoid cold-start noise.
 - Thresholds, TTLs and health-score weights are tunable defaults chosen by the team
 - Benchmark differences on ~9k rows may be small; a clearly labelled scaled copy can be used
 
