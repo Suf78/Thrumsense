@@ -110,8 +110,14 @@ def create_timeseries_figure(
             annotation_font_color=t["warn"],
         )
 
-    # Anomaly markers
-    sensor_alerts = [a for a in alerts if a.get("sensor_id") == sensor_id]
+    # Anomaly markers (bounded to the plotted time range)
+    t_min = df["timestamp"].min()
+    t_max = df["timestamp"].max()
+    sensor_alerts = [
+        a for a in alerts
+        if a.get("sensor_id") == sensor_id
+        and t_min <= pd.to_datetime(a["timestamp"]) <= t_max
+    ]
     if sensor_alerts:
         alert_times = [pd.to_datetime(a["timestamp"]) for a in sensor_alerts]
         alert_vals = [a.get("value") for a in sensor_alerts]

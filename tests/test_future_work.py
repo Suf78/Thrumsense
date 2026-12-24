@@ -98,3 +98,38 @@ def test_auth_gate_enabled_and_disabled():
 def test_cassandra_graceful_offline():
     # With CASSANDRA_ENABLED=false by default, session returns None cleanly
     assert get_cassandra_session() is None
+
+
+def test_chart_filters_alerts_outside_plotted_range():
+    from app.ui.charts import create_timeseries_figure
+    series = [
+        {"timestamp": "2004-03-14T00:00:00", "value": 2.0},
+        {"timestamp": "2004-03-15T00:00:00", "value": 7.5},
+    ]
+    alerts = [
+        {"sensor_id": "CO(GT)", "timestamp": "2004-03-11T00:00:00", "value": 7.0, "type": "THRESHOLD_HIGH", "explanation": "old"},
+        {"sensor_id": "CO(GT)", "timestamp": "2004-03-14T12:00:00", "value": 7.2, "type": "THRESHOLD_HIGH", "explanation": "in-range"},
+    ]
+    fig = create_timeseries_figure(series, "CO(GT)", {"low": 0.2, "high": 6.8}, alerts, theme="dark")
+    anomaly_traces = [tr for tr in fig.data if tr.name == "Anomaly"]
+    assert len(anomaly_traces) == 1
+    assert len(anomaly_traces[0].x) == 1
+
+
+def test_replay_step_rebuilds_empty_state():
+    from app.replay import ReplayEngine
+    eng = ReplayEngine.__new__(ReplayEngine)
+    import threading
+    eng._running = False
+    eng._speed = 1
+    eng._thread = None
+    eng._lock = threading.Lock()
+    eng._state = {}
+
+    with patch.object(eng, "get_clock", return_value=datetime(2004, 3, 15, 0, 0)), \
+         patch.object(eng, "_rebuild_rolling_state") as mock_rebuild, \
+         patch.object(eng, "pause"), \
+         patch("app.replay.get_readings_col") as mock_col:
+        mock_col.return_value.find.return_value = []
+        eng.step()
+        mock_rebuild.assert_called_once_with(datetime(2004, 3, 15, 0, 0))

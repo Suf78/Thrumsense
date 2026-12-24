@@ -160,6 +160,8 @@ class ReplayEngine:
     def step(self) -> None:
         """Advance sim clock by 1 hour and process arriving readings."""
         current_clock = self.get_clock()
+        if not self._state:
+            self._rebuild_rolling_state(current_clock)
         next_clock = current_clock + timedelta(hours=1)
 
         readings_col = get_readings_col()
