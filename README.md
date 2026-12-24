@@ -63,8 +63,6 @@ IoT sensors emit constant streams. Manual monitoring is slow, failures go unnoti
 | L5 | `services.py` | UI-facing functions |
 | L6 | Dash app | Visualisation and controls |
 
-Full details: [TECHNICAL.md](TECHNICAL.md). Requirements: [PRD.md](PRD.md). Look & feel: [DESIGN.md](DESIGN.md).
-
 ## 5. Tech stack
 Python 3.11+ · MongoDB 7 · Redis 7 / Upstash Redis · Plotly Dash + dash-bootstrap-components · pandas/numpy · PyMongo · redis-py · PyYAML · pytest · Docker Compose.
 
