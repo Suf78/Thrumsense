@@ -159,44 +159,48 @@ Branch per feature (`feat/detect`, `feat/ui`), small PRs, one reviewer, merge to
 
 ## 10. Empirical benchmark evaluation results
 
-Performance numbers are **measured directly on the live system** via the in-app Benchmark Lab (`app/benchmark.py`), not hard-coded or assumed. Each test executed across $N=50$ measured runs following 5 discarded warm-up iterations:
+Performance numbers are **measured directly on the live system** via the Benchmark Lab (`python -m app.benchmark --iterations 50` or the **Run Benchmark Suite (50 runs)** button in the UI), not hard-coded or assumed. Each test executed across $N=50$ measured runs following 5 discarded warm-up iterations:
 
 ### Measured Query Latencies (50 iterations)
 
 | Query | Condition | Mean (ms) | Median (ms) | P95 (ms) | Speedup vs No-Index |
 |---|---|---|---|---|---|
-| **Q1: Latest Reading** | **C1: No Index (`COLLSCAN`)** | 75.44 ms | 70.83 ms | 119.29 ms | Baseline |
-| | **C2: Compound Index (`IXSCAN`)** | 2.83 ms | 2.77 ms | 3.67 ms | **~27× faster** |
-| | **C3: Index + Cache Miss** | 8.10 ms | 7.18 ms | 14.33 ms | ~9× faster |
-| | **C4: Index + Cache Hit (Redis RAM)** | 2.06 ms | 2.07 ms | 2.69 ms | **~37× faster** |
-| **Q2: 7-Day Window Scan** | **C1: No Index (`COLLSCAN`)** | 82.46 ms | 80.07 ms | 114.47 ms | Baseline |
-| | **C2: Compound Index (`IXSCAN`)** | 6.87 ms | 6.66 ms | 8.93 ms | **~12× faster** |
-| | **C3: Index + Cache Miss** | 63.97 ms | 63.83 ms | 80.19 ms | ~1.3× faster |
-| | **C4: Index + Cache Hit (Redis RAM)** | 2.44 ms | 2.13 ms | 4.47 ms | **~34× faster** |
-| **Q3: 30-Day Aggregation** | **C1: No Index (`COLLSCAN`)** | 89.29 ms | 91.59 ms | 118.05 ms | Baseline |
-| | **C2: Compound Index (`IXSCAN`)** | 9.40 ms | 7.28 ms | 14.73 ms | **~9.5× faster** |
-| | **C3: Index + Cache Miss** | 11.11 ms | 11.34 ms | 15.49 ms | ~8× faster |
-| | **C4: Index + Cache Hit (Redis RAM)** | 1.97 ms | 1.91 ms | 2.63 ms | **~45× faster** |
+| **Q1: Latest Reading** | **C1: No Index (`COLLSCAN`)** | 94.40 ms | 92.96 ms | 121.93 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 2.72 ms | 2.63 ms | 3.42 ms | **~35× faster** |
+| | **C3: Index + Cache Miss** | 9.20 ms | 8.90 ms | 12.14 ms | ~10× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 2.47 ms | 2.35 ms | 3.33 ms | **~38× faster** |
+| | **C5: MongoDB Native Time-Series** | 2.95 ms | 2.80 ms | 3.86 ms | **~32× faster** |
+| **Q2: 7-Day Window Scan** | **C1: No Index (`COLLSCAN`)** | 97.80 ms | 90.80 ms | 166.94 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 7.23 ms | 6.96 ms | 8.64 ms | **~14× faster** |
+| | **C3: Index + Cache Miss** | 61.42 ms | 64.80 ms | 65.90 ms | ~1.6× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 3.49 ms | 3.13 ms | 5.03 ms | **~28× faster** |
+| | **C5: MongoDB Native Time-Series** | 5.29 ms | 4.93 ms | 5.93 ms | **~18× faster** |
+| **Q3: 30-Day Aggregation** | **C1: No Index (`COLLSCAN`)** | 86.89 ms | 90.29 ms | 104.41 ms | Baseline |
+| | **C2: Compound Index (`IXSCAN`)** | 9.62 ms | 6.24 ms | 19.35 ms | **~9× faster** |
+| | **C3: Index + Cache Miss** | 9.93 ms | 9.56 ms | 13.94 ms | ~9× faster |
+| | **C4: Index + Cache Hit (Redis RAM)** | 1.81 ms | 1.75 ms | 2.23 ms | **~48× faster** |
+| | **C5: MongoDB Native Time-Series** | 3.63 ms | 3.48 ms | 5.03 ms | **~24× faster** |
 
 ### Key Findings
-1. **Compound Index Impact (`IXSCAN` vs `COLLSCAN`):** Adding the compound B-Tree index on `("sensor_id", 1), ("timestamp", 1)` reduces latest-reading point lookup latency from **75.4 ms down to 2.8 ms** (~27× speedup) by bypassing full collection scans.
-2. **Redis In-Memory Cache Impact:** For analytical pipeline queries (Q3), caching aggregated buckets in Redis drops execution time from **9.4 ms down to 2.0 ms** (~4.8× over indexed queries, ~45× over unindexed queries).
+1. **Compound Index Impact (`IXSCAN` vs `COLLSCAN`):** Adding the compound B-Tree index on `("sensor_id", 1), ("timestamp", 1)` reduces latest-reading point lookup latency from **94.4 ms down to 2.7 ms** (~35× speedup) by bypassing full collection scans.
+2. **MongoDB Native Time-Series (`C5`):** Bucketed columnar storage in `readings_ts` speeds up 30-day aggregations (`Q3`) from **9.62 ms down to 3.63 ms** (~2.6× faster than standard indexed collections).
+3. **Redis In-Memory Cache Impact:** Caching aggregated buckets in Redis drops `Q3` execution time from **9.62 ms down to 1.81 ms** (~48× over unindexed queries).
 3. **Cache-Miss Penalty:** Cache-miss latency reflects the cold-write overhead of serializing and populating Redis keys (`SETEX`) on the first read.
 
 ## 11. Limitations
 - Single node, no multi-node cluster
 - Historical hourly data replayed as "live"; no physical hardware
-- Rule-based detection, no trained ML
+- Detection is mainly rule-based, with an optional Isolation Forest.
 - Thresholds, TTLs and health-score weights are tunable defaults chosen by the team
 - Benchmark differences on ~9k rows may be small; a clearly labelled scaled copy can be used
 
-## 12. Optional extensions (implemented, opt-in via `.env`)
-- **MongoDB native time-series collection (`readings_ts`):** Enabled via `TIMESERIES_ENABLED=true` and benchmarked as `C5_mongo_timeseries`.
-- **ML anomaly detector (`app/ml_detect.py`):** `scikit-learn` Isolation Forest running alongside rule-based detectors (`ML_ENABLED=true`).
-- **Email & Telegram alerts (`app/notify.py`):** Free SMTP (e.g., Gmail App Password / Mailtrap) and Telegram Bot API alerts with severity filtering and cooldowns.
-- **MQTT live ingestion (`app/mqtt_ingest.py`):** `docker compose --profile mqtt up -d` starts Eclipse Mosquitto; run `--subscribe` and `--publish` for live MQTT streaming.
-- **Apache Cassandra comparison (`app/cassandra_bench.py`):** `docker compose --profile cassandra up -d` + `CASSANDRA_ENABLED=true` benchmarks Cassandra against MongoDB in Benchmark Lab.
-- **Authentication (`app/auth.py`):** Set `AUTH_ENABLED=true` in `.env` to gate the dashboard behind `/login`.
+## 12. Optional extensions (opt-in via `.env`)
+- **MongoDB native time-series collection (`readings_ts`):** Enabled via `TIMESERIES_ENABLED=true` and benchmarked as `C5_mongo_timeseries` (verified against live MongoDB 7).
+- **ML anomaly detector (`app/ml_detect.py`):** `scikit-learn` Isolation Forest running alongside rule-based detectors (`ML_ENABLED=true`, verified in unit tests & replay).
+- **MQTT live ingestion (`app/mqtt_ingest.py`):** `docker compose --profile mqtt up -d` starts Eclipse Mosquitto; run `--subscribe` and `--publish` for live MQTT streaming (verified against live Mosquitto container).
+- **Email & Telegram alerts (`app/notify.py`):** Free SMTP (e.g., Gmail App Password / Mailtrap) and Telegram Bot API alerts with severity filtering and cooldowns (verified via unit tests with mocked SMTP; requires your own SMTP/Telegram credentials to send live).
+- **Apache Cassandra comparison (`app/cassandra_bench.py`):** `docker compose --profile cassandra up -d` + `CASSANDRA_ENABLED=true` benchmarks Cassandra against MongoDB in Benchmark Lab (falls back cleanly when Cassandra is offline; requires running the Cassandra Docker profile).
+- **Authentication (`app/auth.py`):** Set `AUTH_ENABLED=true` in `.env` to gate the dashboard behind `/login` (verified via Flask test client).
 
 ## 13. References
 - De Vito, S. et al. (2008). *On field calibration of an electronic nose for benzene estimation in an urban pollution monitoring scenario.* Sensors and Actuators B. UCI ML Repository — Air Quality dataset. (Verify the full citation and URL before final submission.)

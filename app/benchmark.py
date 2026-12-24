@@ -153,3 +153,15 @@ def run_benchmark_suite(iterations: int = 50, sensor_id: str = "PT08.S1(CO)") ->
             pass
 
     return results
+
+
+if __name__ == "__main__":
+    import argparse
+    import pandas as pd
+    parser = argparse.ArgumentParser(description="Run Thrumsense latency benchmark suite.")
+    parser.add_argument("--iterations", type=int, default=50, help="Measured iterations per condition")
+    parser.add_argument("--sensor", type=str, default="PT08.S1(CO)", help="Sensor ID to benchmark")
+    args = parser.parse_args()
+    res = run_benchmark_suite(iterations=args.iterations, sensor_id=args.sensor)
+    df = pd.DataFrame(res)
+    print(df[["query", "condition", "mean_ms", "median_ms", "p95_ms"]].to_string(index=False))

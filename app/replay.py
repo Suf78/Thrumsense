@@ -206,7 +206,38 @@ class ReplayEngine:
                     new_alerts.extend(alerts)
 
             if new_alerts:
-                alerts_col.insert_many(new_alerts, ordered=False)
+                to_insert = []
+                for al in new_alerts:
+                    # Deduplicate ongoing fault alerts (dropout/flatline): update duration in place
+                    if al.get("type") in ("SENSOR_DROPOUT", "FLATLINE"):
+                        existing = alerts_col.find_one(
+                            {
+                                "sensor_id": al["sensor_id"],
+                                "type": al["type"],
+                                "timestamp": {
+                                    "$gte": al["timestamp"] - timedelta(hours=2),
+                                    "$lte": al["timestamp"],
+                                },
+                            },
+                            sort=[("timestamp", -1)],
+                        )
+                        if existing is not None:
+                            alerts_col.update_one(
+                                {"_id": existing["_id"]},
+                                {
+                                    "$set": {
+                                        "timestamp": al["timestamp"],
+                                        "severity": al["severity"],
+                                        "rule": al["rule"],
+                                        "explanation": al["explanation"],
+                                    }
+                                },
+                            )
+                            continue
+                    to_insert.append(al)
+
+                if to_insert:
+                    alerts_col.insert_many(to_insert, ordered=False)
                 try:
                     from app.notify import dispatch_alerts
                     dispatch_alerts(new_alerts)

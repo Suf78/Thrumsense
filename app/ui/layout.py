@@ -66,7 +66,7 @@ def create_top_bar() -> html.Div:
                         dbc.Button("10×", id="btn-speed-10", size="sm", outline=True, color="info"),
                         dbc.Button("60×", id="btn-speed-60", size="sm", outline=True, color="info"),
                     ]),
-                    dbc.Button("Theme", id="theme-toggle-btn", size="sm", outline=True, color="secondary"),
+                    dbc.Button("Theme", id="theme-toggle-btn", size="sm", className="btn-control"),
                 ]
             )
         ]
@@ -250,7 +250,7 @@ def create_main_layout() -> dbc.Container:
                                                     className="text-muted small mb-0",
                                                 ),
                                             ]),
-                                            dbc.Button("Run Benchmark Suite (10 runs)", id="btn-run-benchmark", color="primary", size="sm"),
+                                            dbc.Button("Run Benchmark Suite (50 runs)", id="btn-run-benchmark", color="primary", size="sm"),
                                         ]
                                     ),
                                     dcc.Loading(

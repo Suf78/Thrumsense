@@ -75,9 +75,21 @@ def create_timeseries_figure(
         connectgaps=False,
     ))
 
-    # Static threshold boundaries
+    # Static threshold band + boundary lines
     low = thresholds.get("low")
     high = thresholds.get("high")
+
+    if low is not None and high is not None and low != float("-inf") and high != float("inf"):
+        fig.add_hrect(
+            y0=low,
+            y1=high,
+            fillcolor=t["primary"],
+            opacity=0.07,
+            line_width=0,
+            annotation_text="Normal Band (p1–p99)",
+            annotation_position="top left",
+            annotation_font_color=t["text_muted"],
+        )
 
     if low is not None and low != float("-inf"):
         fig.add_hline(
@@ -147,7 +159,22 @@ def create_benchmark_figure(benchmark_results: List[Dict[str, Any]], theme: str 
         return fig
 
     df = pd.DataFrame(benchmark_results)
-    conditions = df["condition"].unique()
+    query_order = ["Q1_latest", "Q2_7day_window", "Q3_daily_summary"]
+    cond_order = [
+        "C1_no_index",
+        "C2_index_no_cache",
+        "C3_index_cache_miss",
+        "C4_index_cache_hit",
+        "C5_mongo_timeseries",
+        "C6_cassandra",
+    ]
+    present_queries = [q for q in query_order if q in df["query"].values]
+    extra_queries = [q for q in df["query"].unique() if q not in present_queries]
+    ordered_queries = present_queries + extra_queries
+
+    present_conds = [c for c in cond_order if c in df["condition"].values]
+    extra_conds = [c for c in df["condition"].unique() if c not in present_conds]
+    conditions = present_conds + extra_conds
 
     color_map = {
         "C1_no_index": t["critical"],
@@ -159,7 +186,7 @@ def create_benchmark_figure(benchmark_results: List[Dict[str, Any]], theme: str 
     }
 
     for cond in conditions:
-        sub_df = df[df["condition"] == cond]
+        sub_df = df[df["condition"] == cond].set_index("query").reindex(ordered_queries).dropna(subset=["mean_ms"]).reset_index()
         fig.add_trace(go.Bar(
             name=cond,
             x=sub_df["query"],
@@ -175,7 +202,13 @@ def create_benchmark_figure(benchmark_results: List[Dict[str, Any]], theme: str 
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         margin={"l": 40, "r": 20, "t": 30, "b": 40},
-        xaxis={"title": "Query Type", "gridcolor": t["border"], "tickfont": {"color": t["text_muted"]}},
+        xaxis={
+            "title": "Query Type",
+            "categoryorder": "array",
+            "categoryarray": ordered_queries,
+            "gridcolor": t["border"],
+            "tickfont": {"color": t["text_muted"]},
+        },
         yaxis={"title": "Mean Execution Time (ms)", "gridcolor": t["border"], "tickfont": {"color": t["text_muted"]}},
         legend={"orientation": "h", "y": 1.15, "x": 0.0, "font": {"color": t["text"]}},
         font={"family": "Inter, sans-serif", "color": t["text"]},

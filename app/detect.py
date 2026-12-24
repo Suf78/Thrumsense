@@ -12,10 +12,28 @@ def set_derived_thresholds(thresholds: Dict[str, Dict[str, float]]) -> None:
     _DERIVED_THRESHOLDS = thresholds
 
 def get_thresholds_for_sensor(sensor_id: str) -> Dict[str, float]:
-    """Retrieve threshold boundaries for a sensor (overrides win)."""
+    """Retrieve threshold boundaries for a sensor (overrides win; lazily derives from Mongo if needed)."""
     overrides = THRESHOLDS.get("overrides", {}).get(sensor_id, {})
     if "low" in overrides and "high" in overrides:
         return {"low": float(overrides["low"]), "high": float(overrides["high"])}
+    if sensor_id not in _DERIVED_THRESHOLDS:
+        try:
+            import numpy as np
+            from app.db import get_readings_col
+            docs = get_readings_col().find(
+                {"sensor_id": sensor_id, "value": {"$ne": None}},
+                {"value": 1, "_id": 0},
+            )
+            vals = [float(d["value"]) for d in docs if d.get("value") is not None]
+            if vals:
+                low_pct = float(THRESHOLDS.get("defaults", {}).get("low_pct", 1.0))
+                high_pct = float(THRESHOLDS.get("defaults", {}).get("high_pct", 99.0))
+                _DERIVED_THRESHOLDS[sensor_id] = {
+                    "low": round(float(np.percentile(vals, low_pct)), 3),
+                    "high": round(float(np.percentile(vals, high_pct)), 3),
+                }
+        except Exception:
+            pass
     return _DERIVED_THRESHOLDS.get(sensor_id, {"low": float("-inf"), "high": float("inf")})
 
 def check_static_threshold(sensor_id: str, value: float) -> Optional[Dict[str, Any]]:

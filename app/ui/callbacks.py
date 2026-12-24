@@ -137,20 +137,29 @@ def register_callbacks(app) -> None:
             for a in all_alerts:
                 sev = a.get("severity", "info")
                 badge_class = "badge-ok" if sev == "info" else ("badge-warn" if sev == "warning" else "badge-critical")
+                exp_low = a.get("expected_low")
+                exp_high = a.get("expected_high")
+                range_parts = []
+                if a.get("rule"):
+                    range_parts.append(f"Rule: {a['rule']}")
+                if exp_low is not None and exp_high is not None:
+                    range_parts.append(f"Expected: [{exp_low:.2f}, {exp_high:.2f}]")
+                details_line = " · ".join(range_parts)
+
                 feed_items.append(
                     html.Div(
-                        className="p-2 mb-2 rounded",
-                        style={"backgroundColor": "var(--surface-2)", "borderLeft": "3px solid var(--primary)"},
+                        className="alert-card-item",
                         children=[
                             html.Div(
                                 className="d-flex justify-content-between align-items-center mb-1",
                                 children=[
-                                    html.Span(a["sensor_id"], className="fw-bold small"),
+                                    html.Span(a["sensor_id"], className="alert-title"),
                                     html.Span(sev.upper(), className=f"badge {badge_class}"),
                                 ]
                             ),
-                            html.Div(a.get("explanation", ""), className="small text-muted"),
-                            html.Div(a.get("timestamp", "")[:19].replace("T", " "), className="mono-text text-muted", style={"fontSize": "0.75rem"}),
+                            html.Div(a.get("explanation", ""), className="alert-desc"),
+                            html.Div(details_line, className="mono-text text-muted mt-1", style={"fontSize": "0.72rem"}) if details_line else None,
+                            html.Div(a.get("timestamp", "")[:19].replace("T", " "), className="mono-text text-muted", style={"fontSize": "0.72rem"}),
                         ]
                     )
                 )
@@ -227,9 +236,15 @@ def register_callbacks(app) -> None:
         State("theme-store", "data"),
     )
     def trigger_benchmark(n_clicks, theme):
+        from app.config import BENCHMARK_N
         if n_clicks and n_clicks > 0:
-            results = run_benchmark_suite(iterations=10)
+            results = run_benchmark_suite(iterations=BENCHMARK_N)
             return create_benchmark_figure(results, theme=theme or "dark")
-        # Pre-load latest recorded benchmark runs
-        latest_runs = list(get_benchmarks_col().find().sort("_id", -1).limit(12))
+        # Pre-load the latest single benchmark run_id
+        col = get_benchmarks_col()
+        newest = col.find_one(sort=[("_id", -1)])
+        if newest and newest.get("run_id"):
+            latest_runs = list(col.find({"run_id": newest["run_id"]}))
+        else:
+            latest_runs = list(col.find().sort("_id", -1).limit(15))
         return create_benchmark_figure(latest_runs, theme=theme or "dark")
