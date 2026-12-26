@@ -28,6 +28,8 @@ IoT sensors emit constant streams. Manual monitoring is slow, failures go unnoti
 
 ## 2. What approach and why this approach
 
+**What's novel:** Thrumsense separates real pollution spikes from broken sensors and measures the effect of each database choice.
+
 | Area | What we built | Why this approach |
 |---|---|---|
 | **Data Model** | Long format in MongoDB (`readings`: one document per timestamp and sensor) plus a native time-series collection (`readings_ts`). | Different sensors can have different units and missing hours. Long format avoids sparse 15-column rows and works naturally with a compound index on `(sensor_id, timestamp)`. |
@@ -161,7 +163,9 @@ Branch per feature (`feat/detect`, `feat/ui`), small PRs, one reviewer, merge to
 | All values look like numbers like 1,3 | CSV decimal comma not parsed (use `decimal=","`) |
 | Charts show -200 | Ingestion step skipped or failed |
 
-## 10. Key code snippets
+## 10. Key code snippets (simplified)
+
+*These snippets are simplified for readability; see the linked source files for full edge-case guards (such as `mad == 0` checks) and logging.*
 
 ### Adaptive Robust Z-Score (`app/detect.py`)
 ```python
